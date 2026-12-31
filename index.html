@@ -305,10 +305,10 @@
 
   <script>
     // 若要部署在 GitHub Pages 且免在每支手機重填網址，可直接填在這兩行：
-    const DEFAULT_API_URL = '';
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxN5reGIuV72YuK2bieaZqssxaWQ-HUolKhJcLDuxswvVtWHjRlbcPOoNCbgs_exNCn/exec';
     const DEFAULT_API_TOKEN = '';
 
-    const GAS_TEMPLATE = `const API_TOKEN = 'my-learning-2026'; // 可自行改成你的密鑰
+    const GAS_TEMPLATE = `const API_TOKEN = ''; // 留空代表免金鑰
 
 function doGet(e) {
   const token = (e && e.parameter && e.parameter.token) || '';
@@ -765,6 +765,27 @@ function jsonOut(data) {
       }
     }
 
+    async function fetchGasJson(queryPart) {
+      const sep = state.apiUrl.includes('?') ? '&' : '?';
+      const candidates = state.apiToken ? [state.apiToken] : ['', 'my-learning-2026', 'my-english-2026'];
+      let lastData = null;
+      for (const tok of candidates) {
+        const url = `${state.apiUrl}${sep}${queryPart}&token=${encodeURIComponent(tok)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        lastData = data;
+        if (data && data.ok) {
+          if (tok && tok !== state.apiToken) {
+            state.apiToken = tok;
+            persist();
+          }
+          return data;
+        }
+        if (!data || data.error !== 'Unauthorized') break;
+      }
+      return lastData;
+    }
+
     async function syncFromGas(silent = false) {
       if (!state.apiUrl) {
         if (!silent) openSettings();
@@ -772,10 +793,7 @@ function jsonOut(data) {
       }
       if (!silent) showToast('正在同步最新學習資料…');
       try {
-        const sep = state.apiUrl.includes('?') ? '&' : '?';
-        const url = `${state.apiUrl}${sep}action=list&token=${encodeURIComponent(state.apiToken || '')}`;
-        const res = await fetch(url);
-        const data = await res.json();
+        const data = await fetchGasJson('action=list');
         if (!data || !data.ok || !Array.isArray(data.weeks) || data.weeks.length === 0) {
           throw new Error((data && data.error) || '回傳格式錯誤');
         }
@@ -833,10 +851,7 @@ function jsonOut(data) {
         state.loadingAudio = true;
         els.audioLoadingBar.classList.remove('hidden');
         try {
-          const sep = state.apiUrl.includes('?') ? '&' : '?';
-          const url = `${state.apiUrl}${sep}action=audio&id=${encodeURIComponent(item.driveId)}&token=${encodeURIComponent(state.apiToken || '')}`;
-          const res = await fetch(url);
-          const data = await res.json();
+          const data = await fetchGasJson(`action=audio&id=${encodeURIComponent(item.driveId)}`);
           if (!data || !data.ok || !data.base64) {
             throw new Error((data && data.error) || '無法讀取音檔');
           }
