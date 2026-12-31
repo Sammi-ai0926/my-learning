@@ -1,0 +1,23 @@
+{
+  "name": "個人學習空間",
+  "short_name": "個人學習",
+  "description": "個人跨領域學習與複習中心：整合音檔隨身聽、重點筆記、關鍵概念自測與參考講義",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#1d5b5b",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

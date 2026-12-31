@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d5b5b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>個人學習空間</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --card: #ffffff;
+      --accent: #1d5b5b;
+      --accent-soft: #e6f0ef;
+      --accent-dark: #144343;
+      --gold: #c9943e;
+      --ink: #1e2929;
+      --muted: #5b6968;
+      --line: #e2dfd7;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: "Inter", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+    .mask-blur {
+      filter: blur(5px);
+      user-select: none;
+      transition: filter 0.18s ease;
+    }
+    .mask-blur.revealed, .mask-blur:hover {
+      filter: none;
+    }
+    input[type="range"].seek-bar {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #d8d5cc;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].seek-bar::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+    input[type="range"].seek-bar::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+    .tap-btn {
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .tap-btn:active { transform: scale(0.96); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="pb-12">
+  <div class="mx-auto w-full max-w-[560px] px-4 pt-4">
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-2 mb-3">
+      <div class="min-w-0">
+        <div class="text-[11px] font-semibold tracking-wider uppercase text-[#1d5b5b]">Personal Learning Hub</div>
+        <h1 class="text-xl font-bold tracking-tight text-[#1e2929] truncate">個人學習空間</h1>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="syncNowBtn" type="button" class="tap-btn inline-flex items-center justify-center rounded-full border border-[#d6d3ca] bg-white px-2.5 py-2 text-xs font-medium text-[#1e2929] shadow-sm hover:bg-[#efede6]" title="同步最新資料" aria-label="同步最新資料">
+          <span>🔄</span>
+        </button>
+        <button id="openSettingsBtn" type="button" class="tap-btn inline-flex items-center gap-1 rounded-full border border-[#d6d3ca] bg-white px-3 py-2 text-xs font-medium text-[#1e2929] shadow-sm hover:bg-[#efede6]">
+          <span>☁️ 同步設定</span>
+        </button>
+        <button id="loadLocalBtn" type="button" class="tap-btn inline-flex items-center justify-center rounded-full border border-[#d6d3ca] bg-white px-2.5 py-2 text-xs font-medium text-[#5b6968] shadow-sm hover:bg-[#efede6]" title="載入本機音檔" aria-label="載入本機音檔">
+          <span>📂</span>
+        </button>
+        <input id="localFileInput" type="file" accept="audio/*,.mp3" multiple class="hidden" />
+      </div>
+    </header>
+
+    <!-- Sync & Progress Strip -->
+    <div id="syncStatusBar" class="flex items-center justify-between gap-2 rounded-xl bg-white/85 border border-[#e2dfd7] px-3 py-1.5 mb-2.5 text-[11px] text-[#5b6968]">
+      <span id="syncStatusText" class="truncate">內建示範資料（設定雲端 API 後自動同步所有學習主題）</span>
+      <span id="syncCountBadge" class="shrink-0 font-semibold text-[#1d5b5b]">已精熟 0 / 3</span>
+    </div>
+
+    <!-- Search Input -->
+    <div class="relative mb-2.5">
+      <input id="searchInput" type="search" placeholder="搜尋標題、關鍵詞或重點筆記…" class="w-full rounded-xl border border-[#e2dfd7] bg-white pl-9 pr-8 py-2 text-xs text-[#1e2929] placeholder-[#8b9796] focus:border-[#1d5b5b] focus:outline-none shadow-sm" aria-label="搜尋學習內容" />
+      <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[#8b9796]">🔍</span>
+      <button id="clearSearchBtn" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full px-1.5 py-0.5 text-[11px] font-bold text-[#7a8786] hover:bg-[#f2f1ec]" aria-label="清除搜尋">✕</button>
+    </div>
+
+    <!-- Category / Topic Filter Pills -->
+    <nav id="categoryTabs" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2" aria-label="學習主題分類"></nav>
+
+    <!-- Learning Unit Selector Pills -->
+    <nav id="episodeTabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-2.5" aria-label="學習單元切換"></nav>
+
+    <!-- Empty Search State -->
+    <div id="emptyStateBox" class="hidden rounded-2xl border border-dashed border-[#d6d3ca] bg-white/80 p-8 text-center mb-4">
+      <p class="text-sm font-semibold text-[#1e2929] mb-1">找不到符合條件的學習單元</p>
+      <p class="text-xs text-[#5b6968] mb-3">試試其他關鍵字，或切換回「全部」分類瀏覽。</p>
+      <button id="resetFilterBtn" type="button" class="tap-btn rounded-full bg-[#1d5b5b] px-4 py-1.5 text-xs font-semibold text-white">顯示全部內容</button>
+    </div>
+
+    <!-- Main Learning Unit Card -->
+    <section id="unitCard" class="rounded-2xl bg-white border border-[#e2dfd7] shadow-sm p-4 mb-4">
+      <div class="flex items-start justify-between gap-3 mb-2">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-1.5 mb-1">
+            <span id="categoryBadge" class="inline-flex items-center rounded-md bg-[#f5ebd9] px-2 py-0.5 text-[11px] font-semibold text-[#8c611e]">TSBP 微課</span>
+            <span id="codeBadge" class="inline-flex items-center rounded-md bg-[#e6f0ef] px-2 py-0.5 text-[11px] font-semibold text-[#1d5b5b]">2026-W51</span>
+            <span id="sourceBadge" class="inline-flex items-center rounded-md bg-[#f2f1ec] px-2 py-0.5 text-[11px] font-medium text-[#5b6968]">含音檔</span>
+          </div>
+          <h2 id="trackTitle" class="text-base font-bold text-[#1e2929] leading-snug">第 1 週｜血型的戰場密碼</h2>
+          <p id="trackSub" class="text-xs text-[#5b6968] mt-0.5">Day 1–Day 5 彙整 · 3.1 MB</p>
+        </div>
+        <button id="masteredBtn" type="button" class="tap-btn shrink-0 rounded-full border border-[#d6d3ca] px-3 py-1.5 text-xs font-medium text-[#5b6968] hover:border-[#1d5b5b]">
+          標記待複習
+        </button>
+      </div>
+
+      <!-- Adaptive Audio Module (shown only when unit has audio or local MP3) -->
+      <div id="audioModule">
+        <!-- Loading Indicator -->
+        <div id="audioLoadingBar" class="hidden rounded-xl border border-[#cde0dd] bg-[#edf6f5] px-3 py-2 mb-3 text-xs font-medium text-[#1d5b5b] flex items-center gap-2">
+          <span class="inline-block h-3 w-3 rounded-full border-2 border-[#1d5b5b] border-t-transparent animate-spin"></span>
+          <span>正在從雲端抓取音檔並快取到本機，之後離線也能秒開…</span>
+        </div>
+
+        <!-- Fallback Notice -->
+        <div id="audioNotice" class="hidden rounded-xl border border-[#edd5a5] bg-[#fdf6e9] p-3 mb-3 text-xs text-[#7a5417]">
+          <p class="font-semibold mb-1">目前無法直接串流這份雲端音檔</p>
+          <p class="leading-relaxed mb-2">點右上角「☁️ 同步設定」貼上 GAS 網址後，即可自動安全讀取你的私人雲端 MP3 並快取離線播放；或點下方載入本機 MP3。</p>
+          <div class="flex flex-wrap gap-2">
+            <button id="noticeSettingsBtn" type="button" class="tap-btn rounded-lg bg-[#1d5b5b] px-3 py-1.5 text-xs font-semibold text-white">前往同步設定</button>
+            <button id="noticePickBtn" type="button" class="tap-btn rounded-lg border border-[#d7be8e] bg-white px-3 py-1.5 text-xs font-semibold text-[#7a5417]">選取本機 MP3</button>
+            <a id="noticeDriveLink" href="#" target="_blank" rel="noopener noreferrer" class="tap-btn rounded-lg border border-[#d7be8e] bg-white px-3 py-1.5 text-xs font-semibold text-[#7a5417]">開啟雲端硬碟</a>
+          </div>
+        </div>
+
+        <!-- Seek Bar -->
+        <div class="mt-3 mb-1">
+          <input id="seekBar" type="range" min="0" max="100" value="0" step="0.1" class="seek-bar" aria-label="播放進度" />
+          <div class="flex justify-between text-[11px] font-medium text-[#5b6968] mt-1 tabular-nums">
+            <span id="currentTime">00:00</span>
+            <span id="durationTime">00:00</span>
+          </div>
+        </div>
+
+        <!-- Primary Playback Controls -->
+        <div class="flex items-center justify-between gap-2 my-3">
+          <button id="prevTrackBtn" type="button" class="tap-btn flex h-11 w-11 items-center justify-center rounded-full text-[#1e2929] hover:bg-[#f2f1ec]" aria-label="上一單元" title="上一單元">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+          </button>
+
+          <button id="rewindBtn" type="button" class="tap-btn flex h-11 px-3 items-center justify-center gap-1 rounded-full bg-[#f3f2ed] text-xs font-semibold text-[#1e2929] hover:bg-[#e7e5dd]" aria-label="倒退10秒">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5V2L7 6l5 4V7a5 5 0 11-4.9 6"/></svg>
+            <span>10s</span>
+          </button>
+
+          <button id="playPauseBtn" type="button" class="tap-btn flex h-14 w-14 items-center justify-center rounded-full bg-[#1d5b5b] text-white shadow-md hover:bg-[#144343]" aria-label="播放或暫停">
+            <svg id="playIcon" class="w-7 h-7 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="pauseIcon" class="w-7 h-7 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </button>
+
+          <button id="forwardBtn" type="button" class="tap-btn flex h-11 px-3 items-center justify-center gap-1 rounded-full bg-[#f3f2ed] text-xs font-semibold text-[#1e2929] hover:bg-[#e7e5dd]" aria-label="快轉10秒">
+            <span>10s</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5V2l5 4-5 4V7a5 5 0 104.9 6"/></svg>
+          </button>
+
+          <button id="nextTrackBtn" type="button" class="tap-btn flex h-11 w-11 items-center justify-center rounded-full text-[#1e2929] hover:bg-[#f2f1ec]" aria-label="下一單元" title="下一單元">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+        </div>
+
+        <!-- Speed & Loop Row -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#f0eee8]">
+          <div class="flex items-center gap-1" role="group" aria-label="播放倍速">
+            <span class="text-[11px] font-medium text-[#5b6968] mr-1">倍速</span>
+            <button type="button" data-speed="0.75" class="speed-btn tap-btn rounded-lg px-2 py-1 text-xs font-semibold border border-[#e2dfd7] text-[#5b6968]">0.75x</button>
+            <button type="button" data-speed="1" class="speed-btn tap-btn rounded-lg px-2 py-1 text-xs font-semibold border border-[#1d5b5b] bg-[#e6f0ef] text-[#1d5b5b]">1x</button>
+            <button type="button" data-speed="1.25" class="speed-btn tap-btn rounded-lg px-2 py-1 text-xs font-semibold border border-[#e2dfd7] text-[#5b6968]">1.25x</button>
+            <button type="button" data-speed="1.5" class="speed-btn tap-btn rounded-lg px-2 py-1 text-xs font-semibold border border-[#e2dfd7] text-[#5b6968]">1.5x</button>
+          </div>
+          <button id="loopModeBtn" type="button" class="tap-btn inline-flex items-center gap-1 rounded-lg border border-[#e2dfd7] bg-[#f8f7f3] px-2.5 py-1 text-xs font-semibold text-[#1e2929]">
+            <span id="loopModeLabel">🔁 單篇循環</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Links to Reference & Audio -->
+      <div id="quickLinksRow" class="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2.5 border-t border-[#f0eee8] text-xs">
+        <a id="slidesLink" href="#" target="_blank" rel="noopener noreferrer" class="font-medium text-[#1d5b5b] hover:underline">📄 開啟參考講義／簡報</a>
+        <a id="driveMp3Link" href="#" target="_blank" rel="noopener noreferrer" class="font-medium text-[#5b6968] hover:text-[#1d5b5b] hover:underline">🎧 雲端原始音檔</a>
+      </div>
+
+      <audio id="audioEl" preload="metadata"></audio>
+    </section>
+
+    <!-- Core Notes / Highlights Section (Expanded by default for easy study reading) -->
+    <section id="summarySection" class="rounded-2xl bg-white border border-[#e2dfd7] shadow-sm overflow-hidden mb-4">
+      <button id="toggleSummaryBtn" type="button" class="w-full flex items-center justify-between px-4 py-3 text-left">
+        <span class="text-sm font-bold text-[#1e2929]">核心重點與學習筆記</span>
+        <span id="summaryChevron" class="text-xs font-semibold text-[#5b6968]">收合 ▴</span>
+      </button>
+      <div id="summaryPanel" class="border-t border-[#f0eee8] px-4 py-3 space-y-2.5"></div>
+    </section>
+
+    <!-- Key Terms / Concepts / Vocab Flashcards Section -->
+    <section id="vocabSection" class="mb-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div>
+          <h3 class="text-sm font-bold text-[#1e2929]">關鍵詞／概念與例句</h3>
+          <p id="vocabCountText" class="text-[11px] text-[#5b6968]">共 10 個項目</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="filterStarBtn" type="button" class="tap-btn rounded-full border border-[#d6d3ca] bg-white px-2.5 py-1 text-xs font-medium text-[#5b6968]">
+            ☆ 只看不熟 (<span id="starCount">0</span>)
+          </button>
+          <button id="toggleMaskBtn" type="button" class="tap-btn rounded-full border border-[#d6d3ca] bg-white px-2.5 py-1 text-xs font-medium text-[#5b6968]">
+            遮住解釋自測
+          </button>
+        </div>
+      </div>
+
+      <div id="vocabList" class="space-y-2.5"></div>
+    </section>
+
+    <footer class="text-center text-[11px] text-[#7a8786] leading-relaxed mt-6">
+      資料來源：Google 試算表「個人學習資料庫」<br />
+      在試算表新增任意 <code>category</code>（如 TSBP 微課、血庫進修、育兒文獻、閱讀筆記）就會自動出現新分類；沒有音檔的純筆記也會自動隱藏播放器。
+    </footer>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 p-3">
+    <div class="w-full max-w-[500px] max-h-[88vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold text-[#1e2929]">☁️ 雲端全自動同步設定</h2>
+        <button id="closeSettingsBtn" type="button" class="tap-btn rounded-full px-2.5 py-1 text-sm font-bold text-[#5b6968] hover:bg-[#f2f1ec]">✕</button>
+      </div>
+
+      <p class="text-xs text-[#5b6968] leading-relaxed mb-3">
+        貼上「個人學習資料庫」的 Google Apps Script 網址與密鑰，之後任何新主題、筆記、文獻摘要或音檔寫進試算表，打開網頁就會自動同步。
+      </p>
+
+      <div class="space-y-3 mb-4">
+        <div>
+          <label for="apiUrlInput" class="block text-xs font-semibold text-[#1e2929] mb-1">GAS Web App 網址</label>
+          <input id="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-[#d6d3ca] px-3 py-2 text-xs focus:border-[#1d5b5b] focus:outline-none" />
+        </div>
+        <div>
+          <label for="apiTokenInput" class="block text-xs font-semibold text-[#1e2929] mb-1">自訂密鑰（Token）</label>
+          <input id="apiTokenInput" type="text" placeholder="例如 my-learning-2026" class="w-full rounded-xl border border-[#d6d3ca] px-3 py-2 text-xs focus:border-[#1d5b5b] focus:outline-none" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2 mb-4">
+        <button id="saveSyncBtn" type="button" class="tap-btn flex-1 rounded-xl bg-[#1d5b5b] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#144343]">儲存並立即同步</button>
+        <button id="clearCacheBtn" type="button" class="tap-btn rounded-xl border border-[#d6d3ca] bg-white px-3 py-2.5 text-xs font-medium text-[#5b6968] hover:bg-[#f6f4ef]">清除音訊快取</button>
+      </div>
+
+      <!-- One-Time GAS Script -->
+      <div class="rounded-xl border border-[#e2dfd7] bg-[#f8f7f3] p-3">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-bold text-[#1e2929]">一次性後端程式碼（Code.gs）</span>
+          <button id="copyGasBtn" type="button" class="tap-btn rounded-lg bg-[#e6f0ef] px-2.5 py-1 text-[11px] font-semibold text-[#1d5b5b] hover:bg-[#d4e7e5]">📋 複製程式碼</button>
+        </div>
+        <p class="text-[11px] text-[#5b6968] leading-relaxed mb-2">
+          打開「個人學習資料庫」試算表 → <b>擴充功能 → Apps Script</b> → 全選貼上 → 修改第 1 行 <code>API_TOKEN</code> → 部署為「網頁應用程式」（執行身分：我；存取權：所有人）。
+        </p>
+        <pre id="gasCodeBox" class="max-h-36 overflow-auto rounded-lg bg-[#1e2929] p-2.5 text-[10px] leading-relaxed text-[#e6f0ef]"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#1e2929] px-4 py-2 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity duration-200"></div>
+
+  <script>
+    // 若要部署在 GitHub Pages 且免在每支手機重填網址，可直接填在這兩行：
+    const DEFAULT_API_URL = '';
+    const DEFAULT_API_TOKEN = '';
+
+    const GAS_TEMPLATE = `const API_TOKEN = 'my-learning-2026'; // 可自行改成你的密鑰
+
+function doGet(e) {
+  const token = (e && e.parameter && e.parameter.token) || '';
+  if (API_TOKEN && token !== API_TOKEN) {
+    return jsonOut({ ok: false, error: 'Unauthorized' });
+  }
+  const action = (e && e.parameter && e.parameter.action) || 'list';
+  if (action === 'audio') {
+    const fileId = (e && e.parameter && e.parameter.id) || '';
+    if (!fileId) return jsonOut({ ok: false, error: 'Missing file id' });
+    try {
+      const file = DriveApp.getFileById(fileId);
+      const blob = file.getBlob();
+      return jsonOut({
+        ok: true,
+        mimeType: blob.getContentType() || 'audio/mpeg',
+        base64: Utilities.base64Encode(blob.getBytes())
+      });
+    } catch (err) {
+      return jsonOut({ ok: false, error: String(err) });
+    }
+  }
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const mainSheet = ss.getSheetByName('學習總覽') || ss.getSheetByName('週次總覽');
+  const termSheet = ss.getSheetByName('關鍵詞與概念') || ss.getSheetByName('單字例句');
+  const noteSheet = ss.getSheetByName('重點筆記') || ss.getSheetByName('課程重點');
+  const items = sheetToObjects(mainSheet);
+  const terms = sheetToObjects(termSheet);
+  const notes = sheetToObjects(noteSheet);
+  const payload = items.filter(w => w.week_id || w.item_id).map(w => {
+    const rowId = String(w.week_id || w.item_id);
+    return {
+      id: rowId,
+      category: String(w.category || '未分類'),
+      weekCode: String(w.week_code || w.date_code || ''),
+      shortLabel: String(w.short_label || rowId),
+      title: String(w.title || ''),
+      sub: String(w.subtitle || ''),
+      driveId: String(w.mp3_file_id || w.audio_file_id || ''),
+      driveViewUrl: String(w.mp3_url || w.audio_url || ''),
+      slidesUrl: String(w.slides_url || w.ref_url || ''),
+      matchKeys: String(w.match_keys || '').split(',').map(s => s.trim()).filter(Boolean),
+      vocab: terms.filter(v => String(v.week_id || v.item_id) === rowId).map(v => ({
+        id: String(v.vocab_id || v.term_id || ''),
+        term: String(v.term || ''),
+        ipa: String(v.ipa || v.sub_label || ''),
+        meaning: String(v.meaning || ''),
+        day: String(v.day || v.tag || ''),
+        sentence: String(v.sentence || v.example || '')
+      })),
+      highlights: notes.filter(h => String(h.week_id || h.item_id) === rowId).map(h => ({
+        day: String(h.day_title || h.section_title || ''),
+        text: String(h.summary || h.content || '')
+      }))
+    };
+  });
+  return jsonOut({ ok: true, updatedAt: new Date().toISOString(), weeks: payload });
+}
+
+function sheetToObjects(sheet) {
+  if (!sheet) return [];
+  const rows = sheet.getDataRange().getValues();
+  if (rows.length < 2) return [];
+  const headers = rows[0].map(h => String(h).trim());
+  return rows.slice(1).map(r => {
+    const obj = {};
+    headers.forEach((h, i) => { obj[h] = r[i]; });
+    return obj;
+  });
+}
+
+function jsonOut(data) {
+  return ContentService
+    .createTextOutput(JSON.stringify(data))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    const BUILTIN_ITEMS = [
+      {
+        id: 'w1',
+        category: 'TSBP 微課',
+        weekCode: '2026-W51',
+        shortLabel: '第 1 週',
+        title: '第 1 週｜血型的戰場密碼',
+        sub: 'Day 1–Day 5 彙整 · 3.1 MB',
+        driveId: '1pH-zNJMIaGOsCSftS9hNVHGSHBDo_KFu',
+        driveViewUrl: 'https://drive.google.com/file/d/1pH-zNJMIaGOsCSftS9hNVHGSHBDo_KFu/view?usp=drivesdk',
+        slidesUrl: 'https://docs.google.com/presentation/d/1eR8lRygIFzux0axsKZWnw6fgh0MpEwliR15wfMDutJk/edit?usp=drivesdk&ouid=105318164122230495535',
+        matchKeys: ['第1週', 'w1', 'w51', '血型'],
+        vocab: [
+          { id: 'w1-1', term: 'Titer', ipa: '/ˈtaɪtər/', meaning: '效價（滴定濃度）', day: 'Day 1', sentence: 'Group O donors must be screened for low-titer anti-A and anti-B to minimize the risk of hemolysis in non-group O recipients.' },
+          { id: 'w1-2', term: 'Hemolytic transfusion reaction', ipa: '', meaning: '溶血性輸血反應', day: 'Day 1', sentence: 'Group O donors must be screened for low-titer anti-A and anti-B to minimize the risk of hemolysis in non-group O recipients.' },
+          { id: 'w1-3', term: 'Uncrossmatched', ipa: '/ˌʌnkrɒsˈmætʃt/', meaning: '未經交叉試驗的', day: 'Day 2', sentence: 'In an urgent resuscitation, uncrossmatched Group O blood may be issued immediately while a type and screen is pending.' },
+          { id: 'w1-4', term: 'Pending', ipa: '', meaning: '檢驗中／待結果出來', day: 'Day 2', sentence: 'In an urgent resuscitation, uncrossmatched Group O blood may be issued immediately while a type and screen is pending.' },
+          { id: 'w1-5', term: 'Alloimmunization', ipa: '/ˌæloʊˌɪmjʊnaɪˈzeɪʃən/', meaning: '異體免疫致敏', day: 'Day 3', sentence: 'In massive hemorrhage, Rh-positive LTOWB may be transfused to Rh-negative casualties when Rh-negative units are unavailable, weighing the immediate survival benefit against the risk of alloimmunization.' },
+          { id: 'w1-6', term: 'Female of childbearing potential', ipa: '', meaning: '育齡女性', day: 'Day 3', sentence: 'In massive hemorrhage, Rh-positive LTOWB may be transfused to Rh-negative casualties when Rh-negative units are unavailable, weighing the immediate survival benefit against the risk of alloimmunization.' },
+          { id: 'w1-7', term: 'Contingency', ipa: '/kənˈtɪndʒənsi/', meaning: '應急備援方案', day: 'Day 4', sentence: 'Warm fresh whole blood is reserved as a contingency when cold-stored blood is exhausted, and carries a higher risk of transfusion-transmitted infection.' },
+          { id: 'w1-8', term: 'Transfusion-transmitted infection (TTI)', ipa: '', meaning: '輸血傳播感染', day: 'Day 4', sentence: 'Warm fresh whole blood is reserved as a contingency when cold-stored blood is exhausted, and carries a higher risk of transfusion-transmitted infection.' },
+          { id: 'w1-9', term: 'Balanced resuscitation', ipa: '/ˈbælənst rɪˌsʌsɪˈteɪʃən/', meaning: '平衡復甦', day: 'Day 5', sentence: 'A 1:1:1 balanced resuscitation ratio aims to mimic whole blood and reduce early mortality from exsanguination.' },
+          { id: 'w1-10', term: 'Exsanguination', ipa: '/ɪkˌsæŋɡwɪˈneɪʃən/', meaning: '失血致死／大出血放血', day: 'Day 5', sentence: 'A 1:1:1 balanced resuscitation ratio aims to mimic whole blood and reduce early mortality from exsanguination.' }
+        ],
+        highlights: [
+          { day: 'Day 1｜LTOWB 效價檢驗', text: '非 O 型傷患輸注 O 型全血怕的是血漿中高濃度抗 A/B 抗體，常見門檻 anti-A / anti-B titer < 1:256。' },
+          { day: 'Day 2｜Crossmatch vs. Type & Screen', text: '抗體篩檢陰性且無不規則抗體病史時，配合電腦交叉試驗安全性等同完整 30–45 分鐘交叉試驗。' },
+          { day: 'Day 3｜Rh 陰性的戰場兩難', text: '台灣 Rh 陰性僅 0.3%–0.5%；危急時 Rh 陽性血給 Rh 陰性傷患不會立即致命溶血，育齡女性可於 72 小時內評估施打 RhIG。' },
+          { day: 'Day 4｜WFWB vs. CSWB', text: '溫熱鮮血保留凝血因子但僅能作應急備援，事後須留樣補做中央實驗室回溯檢驗與 Lookback 追蹤。' },
+          { day: 'Day 5｜1:1:1 平衡復甦', text: '傳統 PT/INR 需 30–60 分鐘追不上出血速度，改以 1:1:1 經驗性先行再以 TEG/ROTEM 微調。' }
+        ]
+      },
+      {
+        id: 'w2',
+        category: 'TSBP 微課',
+        weekCode: '2026-W52',
+        shortLabel: '第 2 週',
+        title: '第 2 週｜看不見的防線',
+        sub: 'Day 6–Day 10 彙整 · 3.2 MB',
+        driveId: '1n687W5MF5AITi79iIqYFkuk8e2cVpcKW',
+        driveViewUrl: 'https://drive.google.com/file/d/1n687W5MF5AITi79iIqYFkuk8e2cVpcKW/view?usp=drivesdk',
+        slidesUrl: 'https://docs.google.com/presentation/d/16_2h4QHeluckgGQQjoQj3EOgtpXhabk73n0KrprxreQ/edit?usp=drivesdk&ouid=105318164122230495535',
+        matchKeys: ['第2週', 'w2', 'w52', '防線'],
+        vocab: [
+          { id: 'w2-1', term: 'window period', ipa: '', meaning: '空窗期', day: 'Day 6', sentence: 'NAT drastically narrows the window period and reduces residual risk.' },
+          { id: 'w2-2', term: 'residual risk', ipa: '', meaning: '殘餘風險', day: 'Day 6', sentence: 'NAT drastically narrows the window period and reduces residual risk.' },
+          { id: 'w2-3', term: 'bacterial contamination', ipa: '', meaning: '細菌污染', day: 'Day 8', sentence: 'Diversion pouches help reduce bacterial contamination by flushing away skin flora.' },
+          { id: 'w2-4', term: 'diversion pouch', ipa: '', meaning: '初血分流袋', day: 'Day 8', sentence: 'Diversion pouches help reduce bacterial contamination by flushing away skin flora.' },
+          { id: 'w2-5', term: 'austere setting', ipa: '', meaning: '艱困野外環境', day: 'Day 9', sentence: 'Field typing cards are useful in austere settings, but never replace confirmatory lab testing.' },
+          { id: 'w2-6', term: 'confirmatory testing', ipa: '', meaning: '確認檢驗', day: 'Day 9', sentence: 'Field typing cards are useful in austere settings, but never replace confirmatory lab testing.' },
+          { id: 'w2-7', term: 'false positive', ipa: '', meaning: '偽陽性', day: 'Day 10', sentence: 'We follow donor deferral and reentry guidelines before giving a final result.' },
+          { id: 'w2-8', term: 'donor deferral and reentry', ipa: '', meaning: '捐血者暫緩與復歸', day: 'Day 10', sentence: 'We follow donor deferral and reentry guidelines before giving a final result.' }
+        ],
+        highlights: [
+          { day: 'Day 6｜NAT 與空窗期', text: '直接偵測並放大病毒 DNA/RNA 以縮短殘餘風險，但捐血健康問診表仍是第一道防線。' },
+          { day: 'Day 7｜台灣特別測 anti-HTLV', text: '因應東亞地方性流行與長期重症（ATL/HAM）風險，台灣長期納入篩檢。' },
+          { day: 'Day 8｜血小板細菌污染', text: '20–24°C 室溫保存易生菌，靠消毒乾燥時間 → 初血分流袋導走 15–30 mL → 自動化細菌篩檢三道防線。' },
+          { day: 'Day 9｜戰地快篩 EldonCard', text: '2 分鐘出 ABO/RhD 但無抗體篩檢與傳染病檢測，在 Walking Blood Bank 中僅作第二道安全覆核。' },
+          { day: 'Day 10｜偽陽性處置', text: '調高敏感度必然帶來偽陽性；初篩反應性立即隔離廢棄，再走確認檢驗與暫緩復歸溝通。' }
+        ]
+      },
+      {
+        id: 'w3',
+        category: 'TSBP 微課',
+        weekCode: '2026-W53',
+        shortLabel: '第 3 週',
+        title: '第 3 週｜品管與查核現場',
+        sub: 'Day 11–Day 15 彙整 · 2.8 MB',
+        driveId: '12AWe8jSy968Y5RM63T8_uxW6hYZY9MtO',
+        driveViewUrl: 'https://drive.google.com/file/d/12AWe8jSy968Y5RM63T8_uxW6hYZY9MtO/view?usp=drivesdk',
+        slidesUrl: 'https://docs.google.com/presentation/d/13x0W5vpvYAy0xDT20XgqCfxCHd1ro1EEHRI917J87_o/edit?usp=drivesdk&ouid=105318164122230495535',
+        matchKeys: ['第3週', 'w3', 'w53', '品管'],
+        vocab: [
+          { id: 'w3-1', term: 'proficiency testing (PT)', ipa: '', meaning: '能力試驗', day: 'Day 11', sentence: 'We must handle blind proficiency testing specimens the exact same way we test routine donor samples.' },
+          { id: 'w3-2', term: 'root cause analysis', ipa: '', meaning: '根本原因分析', day: 'Day 11', sentence: 'We must handle blind proficiency testing specimens the exact same way we test routine donor samples.' },
+          { id: 'w3-3', term: 'temperature excursion', ipa: '', meaning: '溫度偏離', day: 'Day 12', sentence: 'We must quarantine the units and review the continuous data logger after a temperature excursion.' },
+          { id: 'w3-4', term: 'data logger', ipa: '', meaning: '連續溫度記錄器', day: 'Day 12', sentence: 'We must quarantine the units and review the continuous data logger after a temperature excursion.' },
+          { id: 'w3-5', term: 'hemolyzed specimen', ipa: '', meaning: '溶血檢體', day: 'Day 13', sentence: 'Free hemoglobin in a hemolyzed specimen can mask true antibody-mediated hemolysis during crossmatching.' },
+          { id: 'w3-6', term: 'pre-analytical error', ipa: '', meaning: '檢驗前誤差', day: 'Day 13', sentence: 'Free hemoglobin in a hemolyzed specimen can mask true antibody-mediated hemolysis during crossmatching.' },
+          { id: 'w3-7', term: 'lookback investigation', ipa: '', meaning: '回溯追蹤調查', day: 'Day 14', sentence: 'Clean traceability records turn a potential crisis into a fast, manageable lookback investigation.' },
+          { id: 'w3-8', term: 'traceability', ipa: '', meaning: '可追溯性', day: 'Day 14', sentence: 'Clean traceability records turn a potential crisis into a fast, manageable lookback investigation.' },
+          { id: 'w3-9', term: 'deviation', ipa: '', meaning: '偏離事件', day: 'Day 15', sentence: 'A deviation is any departure from an approved SOP, even when no blood unit is harmed.' },
+          { id: 'w3-10', term: 'CAPA', ipa: '', meaning: '矯正與預防措施', day: 'Day 15', sentence: 'A deviation is any departure from an approved SOP, even when no blood unit is harmed.' }
+        ],
+        highlights: [
+          { day: 'Day 11｜能力試驗 PT 盲測', text: '以日常檢體完全相同方式處理，嚴禁專人獨攬、偷複驗或對答案；不合格立即啟動 RCA 與 CAPA。' },
+          { day: 'Day 12｜紅血球失溫隔離', text: '法定儲存 1–6°C、運輸上限 1–10°C；室溫逾 30 分鐘且無連續溫度記錄器驗證時，一律先隔離（quarantine）。' },
+          { day: 'Day 13｜溶血檢體退件', text: '超過八成體外溶血來自檢驗前誤差，游離血紅素多離心也去不掉，會遮蓋交叉試驗的真溶血警訊。' },
+          { day: 'Day 14｜Lookback 回溯追蹤', text: '由捐血者往病人追（Traceback 則相反），靠 vein-to-vein traceability 迅速隔離與通知醫院。' },
+          { day: 'Day 15｜SOP 偏離通報', text: '任何未依核准 SOP 執行的情況，即使沒出事也須記錄並執行 RCA/CAPA，忌諱隱匿或補造。' }
+        ]
+      }
+    ];
+
+    const LOOP_MODES = [
+      { key: 'repeat-one', label: '🔁 單篇循環' },
+      { key: 'repeat-all', label: '🔂 分類連播' },
+      { key: 'stop', label: '➡️ 播完停止' }
+    ];
+
+    const STORAGE_KEY = 'personal_learning_hub_state_v1';
+    const CACHE_KEY = 'personal_learning_hub_cache_v1';
+    const IDB_NAME = 'personal_learning_audio_cache_v1';
+    const IDB_STORE = 'blobs';
+
+    function loadSaved() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? (JSON.parse(raw) || {}) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function loadCachedItems() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.weeks) && parsed.weeks.length > 0) return parsed;
+      } catch (e) {}
+      return null;
+    }
+
+    const saved = loadSaved();
+    const cachedObj = loadCachedItems();
+    let ALL_ITEMS = cachedObj ? cachedObj.weeks : BUILTIN_ITEMS;
+
+    const state = {
+      activeCategory: saved.activeCategory || '全部',
+      activeItemId: saved.activeItemId || (ALL_ITEMS[0] ? ALL_ITEMS[0].id : ''),
+      searchQuery: '',
+      speed: [0.75, 1, 1.25, 1.5].includes(saved.speed) ? saved.speed : 1,
+      loopIndex: typeof saved.loopIndex === 'number' ? saved.loopIndex % LOOP_MODES.length : 0,
+      starred: saved.starred && typeof saved.starred === 'object' ? saved.starred : {},
+      mastered: saved.mastered && typeof saved.mastered === 'object' ? saved.mastered : {},
+      maskMeaning: Boolean(saved.maskMeaning),
+      apiUrl: saved.apiUrl || DEFAULT_API_URL,
+      apiToken: saved.apiToken || DEFAULT_API_TOKEN,
+      lastSyncedAt: cachedObj ? cachedObj.syncedAt : '',
+      filterStarOnly: false,
+      summaryOpen: true,
+      localUrls: {},
+      cachedBlobUrls: {},
+      loadingAudio: false
+    };
+
+    function persist() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          activeCategory: state.activeCategory,
+          activeItemId: state.activeItemId,
+          speed: state.speed,
+          loopIndex: state.loopIndex,
+          starred: state.starred,
+          mastered: state.mastered,
+          maskMeaning: state.maskMeaning,
+          apiUrl: state.apiUrl,
+          apiToken: state.apiToken
+        }));
+      } catch (e) {}
+    }
+
+    function hasAudio(item) {
+      if (!item) return false;
+      return Boolean(state.localUrls[item.id] || item.driveId);
+    }
+
+    function getCategories() {
+      const set = new Set();
+      ALL_ITEMS.forEach(item => set.add(item.category || '未分類'));
+      return ['全部', ...Array.from(set)];
+    }
+
+    function matchesSearch(item, q) {
+      if (!q) return true;
+      const needle = q.toLowerCase();
+      if ((item.title || '').toLowerCase().includes(needle)) return true;
+      if ((item.sub || '').toLowerCase().includes(needle)) return true;
+      if ((item.category || '').toLowerCase().includes(needle)) return true;
+      if ((item.weekCode || '').toLowerCase().includes(needle)) return true;
+      if ((item.vocab || []).some(v =>
+        (v.term || '').toLowerCase().includes(needle) ||
+        (v.meaning || '').toLowerCase().includes(needle) ||
+        (v.sentence || '').toLowerCase().includes(needle)
+      )) return true;
+      if ((item.highlights || []).some(h =>
+        (h.day || '').toLowerCase().includes(needle) ||
+        (h.text || '').toLowerCase().includes(needle)
+      )) return true;
+      return false;
+    }
+
+    function getFilteredItems() {
+      const byCat = state.activeCategory === '全部'
+        ? ALL_ITEMS
+        : ALL_ITEMS.filter(item => (item.category || '未分類') === state.activeCategory);
+      const q = state.searchQuery.trim();
+      return q ? byCat.filter(item => matchesSearch(item, q)) : byCat;
+    }
+
+    function getCurrentItem() {
+      const list = getFilteredItems();
+      if (list.length === 0) return null;
+      const found = list.find(item => item.id === state.activeItemId);
+      if (found) return found;
+      state.activeItemId = list[0].id;
+      return list[0];
+    }
+
+    // IndexedDB helpers
+    function openAudioDb() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('No IndexedDB'));
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+            req.result.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function getCachedBlob(fileId) {
+      try {
+        const db = await openAudioDb();
+        return await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(fileId);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function saveCachedBlob(fileId, blob) {
+      try {
+        const db = await openAudioDb();
+        await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(blob, fileId);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      } catch (e) {}
+    }
+
+    async function clearAllAudioCache() {
+      Object.values(state.cachedBlobUrls).forEach(url => URL.revokeObjectURL(url));
+      state.cachedBlobUrls = {};
+      try {
+        const db = await openAudioDb();
+        await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      } catch (e) {}
+    }
+
+    function base64ToBlob(base64, mimeType) {
+      const bin = atob(base64);
+      const len = bin.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      return new Blob([bytes], { type: mimeType || 'audio/mpeg' });
+    }
+
+    const els = {
+      searchInput: document.getElementById('searchInput'),
+      clearSearchBtn: document.getElementById('clearSearchBtn'),
+      emptyStateBox: document.getElementById('emptyStateBox'),
+      resetFilterBtn: document.getElementById('resetFilterBtn'),
+      unitCard: document.getElementById('unitCard'),
+      audioModule: document.getElementById('audioModule'),
+      categoryTabs: document.getElementById('categoryTabs'),
+      episodeTabs: document.getElementById('episodeTabs'),
+      syncStatusText: document.getElementById('syncStatusText'),
+      syncCountBadge: document.getElementById('syncCountBadge'),
+      syncNowBtn: document.getElementById('syncNowBtn'),
+      openSettingsBtn: document.getElementById('openSettingsBtn'),
+      settingsModal: document.getElementById('settingsModal'),
+      closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+      apiUrlInput: document.getElementById('apiUrlInput'),
+      apiTokenInput: document.getElementById('apiTokenInput'),
+      saveSyncBtn: document.getElementById('saveSyncBtn'),
+      clearCacheBtn: document.getElementById('clearCacheBtn'),
+      copyGasBtn: document.getElementById('copyGasBtn'),
+      gasCodeBox: document.getElementById('gasCodeBox'),
+      categoryBadge: document.getElementById('categoryBadge'),
+      codeBadge: document.getElementById('codeBadge'),
+      sourceBadge: document.getElementById('sourceBadge'),
+      trackTitle: document.getElementById('trackTitle'),
+      trackSub: document.getElementById('trackSub'),
+      masteredBtn: document.getElementById('masteredBtn'),
+      audioLoadingBar: document.getElementById('audioLoadingBar'),
+      audioNotice: document.getElementById('audioNotice'),
+      noticeSettingsBtn: document.getElementById('noticeSettingsBtn'),
+      noticePickBtn: document.getElementById('noticePickBtn'),
+      noticeDriveLink: document.getElementById('noticeDriveLink'),
+      seekBar: document.getElementById('seekBar'),
+      currentTime: document.getElementById('currentTime'),
+      durationTime: document.getElementById('durationTime'),
+      prevTrackBtn: document.getElementById('prevTrackBtn'),
+      nextTrackBtn: document.getElementById('nextTrackBtn'),
+      rewindBtn: document.getElementById('rewindBtn'),
+      forwardBtn: document.getElementById('forwardBtn'),
+      playPauseBtn: document.getElementById('playPauseBtn'),
+      playIcon: document.getElementById('playIcon'),
+      pauseIcon: document.getElementById('pauseIcon'),
+      loopModeBtn: document.getElementById('loopModeBtn'),
+      loopModeLabel: document.getElementById('loopModeLabel'),
+      quickLinksRow: document.getElementById('quickLinksRow'),
+      slidesLink: document.getElementById('slidesLink'),
+      driveMp3Link: document.getElementById('driveMp3Link'),
+      audioEl: document.getElementById('audioEl'),
+      vocabSection: document.getElementById('vocabSection'),
+      vocabCountText: document.getElementById('vocabCountText'),
+      filterStarBtn: document.getElementById('filterStarBtn'),
+      starCount: document.getElementById('starCount'),
+      toggleMaskBtn: document.getElementById('toggleMaskBtn'),
+      vocabList: document.getElementById('vocabList'),
+      summarySection: document.getElementById('summarySection'),
+      toggleSummaryBtn: document.getElementById('toggleSummaryBtn'),
+      summaryChevron: document.getElementById('summaryChevron'),
+      summaryPanel: document.getElementById('summaryPanel'),
+      loadLocalBtn: document.getElementById('loadLocalBtn'),
+      localFileInput: document.getElementById('localFileInput'),
+      toast: document.getElementById('toast')
+    };
+
+    els.gasCodeBox.textContent = GAS_TEMPLATE;
+
+    let toastTimer = null;
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.style.opacity = '1';
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        els.toast.style.opacity = '0';
+      }, 2400);
+    }
+
+    function formatTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return '00:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateMediaSession(item) {
+      if ('mediaSession' in navigator && item && hasAudio(item)) {
+        try {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: item.title,
+            artist: item.category || '個人學習空間',
+            album: item.weekCode || ''
+          });
+        } catch (e) {}
+      }
+    }
+
+    function renderSyncBar() {
+      const doneCount = ALL_ITEMS.filter(item => state.mastered[item.id]).length;
+      els.syncCountBadge.textContent = `已精熟 ${doneCount} / ${ALL_ITEMS.length}`;
+      if (state.apiUrl) {
+        els.syncStatusText.textContent = state.lastSyncedAt
+          ? `雲端已同步（${state.lastSyncedAt}）`
+          : '已設定雲端 API，點 🔄 同步最新學習資料';
+      } else {
+        els.syncStatusText.textContent = '內建示範資料（設定雲端 API 後自動同步所有學習主題）';
+      }
+    }
+
+    async function syncFromGas(silent = false) {
+      if (!state.apiUrl) {
+        if (!silent) openSettings();
+        return;
+      }
+      if (!silent) showToast('正在同步最新學習資料…');
+      try {
+        const sep = state.apiUrl.includes('?') ? '&' : '?';
+        const url = `${state.apiUrl}${sep}action=list&token=${encodeURIComponent(state.apiToken || '')}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data || !data.ok || !Array.isArray(data.weeks) || data.weeks.length === 0) {
+          throw new Error((data && data.error) || '回傳格式錯誤');
+        }
+        ALL_ITEMS = data.weeks;
+        const cats = getCategories();
+        if (!cats.includes(state.activeCategory)) state.activeCategory = '全部';
+        const nowStr = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+        state.lastSyncedAt = nowStr;
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify({ syncedAt: nowStr, weeks: ALL_ITEMS }));
+        } catch (e) {}
+        renderSyncBar();
+        renderCategoryTabs();
+        renderItemTabs();
+        loadUnit(false);
+        if (!silent) showToast(`同步完成！共 ${ALL_ITEMS.length} 篇學習單元`);
+      } catch (err) {
+        if (!silent) showToast(`同步失敗：${err.message || '請確認網址與密鑰'}`);
+      }
+    }
+
+    async function resolveAndPlayAudio(item, shouldPlay) {
+      els.audioNotice.classList.add('hidden');
+      if (!item || !hasAudio(item)) return;
+
+      if (state.localUrls[item.id]) {
+        els.audioEl.src = state.localUrls[item.id];
+        els.audioEl.playbackRate = state.speed;
+        renderHeader();
+        if (shouldPlay) els.audioEl.play().catch(() => els.audioNotice.classList.remove('hidden'));
+        return;
+      }
+
+      if (item.driveId && state.cachedBlobUrls[item.driveId]) {
+        els.audioEl.src = state.cachedBlobUrls[item.driveId];
+        els.audioEl.playbackRate = state.speed;
+        renderHeader();
+        if (shouldPlay) els.audioEl.play().catch(() => els.audioNotice.classList.remove('hidden'));
+        return;
+      }
+
+      const idbBlob = item.driveId ? await getCachedBlob(item.driveId) : null;
+      if (idbBlob) {
+        const objUrl = URL.createObjectURL(idbBlob);
+        state.cachedBlobUrls[item.driveId] = objUrl;
+        els.audioEl.src = objUrl;
+        els.audioEl.playbackRate = state.speed;
+        renderItemTabs();
+        renderHeader();
+        if (shouldPlay) els.audioEl.play().catch(() => els.audioNotice.classList.remove('hidden'));
+        return;
+      }
+
+      if (state.apiUrl && item.driveId && shouldPlay) {
+        state.loadingAudio = true;
+        els.audioLoadingBar.classList.remove('hidden');
+        try {
+          const sep = state.apiUrl.includes('?') ? '&' : '?';
+          const url = `${state.apiUrl}${sep}action=audio&id=${encodeURIComponent(item.driveId)}&token=${encodeURIComponent(state.apiToken || '')}`;
+          const res = await fetch(url);
+          const data = await res.json();
+          if (!data || !data.ok || !data.base64) {
+            throw new Error((data && data.error) || '無法讀取音檔');
+          }
+          const blob = base64ToBlob(data.base64, data.mimeType);
+          await saveCachedBlob(item.driveId, blob);
+          const objUrl = URL.createObjectURL(blob);
+          state.cachedBlobUrls[item.driveId] = objUrl;
+          els.audioEl.src = objUrl;
+          els.audioEl.playbackRate = state.speed;
+          renderItemTabs();
+          renderHeader();
+          await els.audioEl.play();
+        } catch (err) {
+          els.audioNotice.classList.remove('hidden');
+          showToast('音檔載入失敗，請確認 GAS 權限或改選本機 MP3');
+        } finally {
+          state.loadingAudio = false;
+          els.audioLoadingBar.classList.add('hidden');
+        }
+        return;
+      }
+
+      if (item.driveId && shouldPlay) {
+        els.audioEl.src = `https://drive.google.com/uc?export=download&id=${item.driveId}`;
+        els.audioEl.playbackRate = state.speed;
+        els.audioEl.play().catch(() => {
+          els.audioNotice.classList.remove('hidden');
+        });
+      }
+    }
+
+    function loadUnit(autoPlay = false) {
+      const item = getCurrentItem();
+      els.audioEl.pause();
+      els.seekBar.value = 0;
+      els.currentTime.textContent = '00:00';
+      els.durationTime.textContent = '00:00';
+      updatePlayButtons(false);
+
+      const isEmpty = !item;
+      els.emptyStateBox.classList.toggle('hidden', !isEmpty);
+      els.unitCard.classList.toggle('hidden', isEmpty);
+      els.summarySection.classList.toggle('hidden', isEmpty);
+      els.vocabSection.classList.toggle('hidden', isEmpty);
+      if (isEmpty) return;
+
+      updateMediaSession(item);
+      renderHeader();
+      renderSummary();
+      renderVocab();
+      if (hasAudio(item)) {
+        resolveAndPlayAudio(item, autoPlay);
+      } else {
+        els.audioEl.removeAttribute('src');
+        els.audioNotice.classList.add('hidden');
+      }
+    }
+
+    function updatePlayButtons(isPlaying) {
+      els.playIcon.classList.toggle('hidden', isPlaying);
+      els.pauseIcon.classList.toggle('hidden', !isPlaying);
+    }
+
+    function renderCategoryTabs() {
+      els.categoryTabs.innerHTML = '';
+      const cats = getCategories();
+      cats.forEach(cat => {
+        const active = cat === state.activeCategory;
+        const count = cat === '全部'
+          ? ALL_ITEMS.length
+          : ALL_ITEMS.filter(item => (item.category || '未分類') === cat).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `tap-btn shrink-0 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold border ${
+          active
+            ? 'bg-[#2c3c3c] text-white border-[#2c3c3c]'
+            : 'bg-white/80 text-[#5b6968] border-[#e2dfd7] hover:border-[#1d5b5b]'
+        }`;
+        btn.textContent = `${cat} (${count})`;
+        btn.addEventListener('click', () => {
+          if (cat === state.activeCategory) return;
+          state.activeCategory = cat;
+          const filtered = getFilteredItems();
+          if (filtered.length > 0) state.activeItemId = filtered[0].id;
+          persist();
+          renderCategoryTabs();
+          renderItemTabs();
+          loadUnit(false);
+        });
+        els.categoryTabs.appendChild(btn);
+      });
+    }
+
+    function renderItemTabs() {
+      els.episodeTabs.innerHTML = '';
+      const list = getFilteredItems();
+      list.forEach(item => {
+        const active = item.id === state.activeItemId;
+        const done = Boolean(state.mastered[item.id]);
+        const audioFlag = hasAudio(item);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `tap-btn shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold border ${
+          active
+            ? 'bg-[#1d5b5b] text-white border-[#1d5b5b] shadow-sm'
+            : 'bg-white text-[#1e2929] border-[#e2dfd7] hover:border-[#1d5b5b]'
+        }`;
+        const prefix = done ? '✓ ' : (audioFlag ? '🎧 ' : '📝 ');
+        btn.textContent = `${prefix}${item.shortLabel}`;
+        btn.addEventListener('click', () => {
+          if (item.id === state.activeItemId) return;
+          state.activeItemId = item.id;
+          persist();
+          renderItemTabs();
+          loadUnit(false);
+        });
+        els.episodeTabs.appendChild(btn);
+      });
+    }
+
+    function renderHeader() {
+      const item = getCurrentItem();
+      if (!item) return;
+      const unitHasAudio = hasAudio(item);
+      els.audioModule.classList.toggle('hidden', !unitHasAudio);
+
+      els.categoryBadge.textContent = item.category || '未分類';
+      if (item.weekCode) {
+        els.codeBadge.textContent = item.weekCode;
+        els.codeBadge.classList.remove('hidden');
+      } else {
+        els.codeBadge.classList.add('hidden');
+      }
+
+      const isLocal = Boolean(state.localUrls[item.id]);
+      const isCached = Boolean(item.driveId && state.cachedBlobUrls[item.driveId]);
+      if (!unitHasAudio) {
+        els.sourceBadge.textContent = '📝 筆記單元';
+        els.sourceBadge.className = 'inline-flex items-center rounded-md bg-[#f2f1ec] px-2 py-0.5 text-[11px] font-medium text-[#5b6968]';
+      } else if (isLocal) {
+        els.sourceBadge.textContent = '🎧 本機音檔';
+        els.sourceBadge.className = 'inline-flex items-center rounded-md bg-[#e7f4ea] px-2 py-0.5 text-[11px] font-semibold text-[#1f6b3b]';
+      } else if (isCached) {
+        els.sourceBadge.textContent = '🎧 已快取（可離線）';
+        els.sourceBadge.className = 'inline-flex items-center rounded-md bg-[#e7f4ea] px-2 py-0.5 text-[11px] font-semibold text-[#1f6b3b]';
+      } else if (state.apiUrl) {
+        els.sourceBadge.textContent = '🎧 雲端音檔';
+        els.sourceBadge.className = 'inline-flex items-center rounded-md bg-[#e6f0ef] px-2 py-0.5 text-[11px] font-medium text-[#1d5b5b]';
+      } else {
+        els.sourceBadge.textContent = '🎧 含音檔';
+        els.sourceBadge.className = 'inline-flex items-center rounded-md bg-[#f2f1ec] px-2 py-0.5 text-[11px] font-medium text-[#5b6968]';
+      }
+
+      els.trackTitle.textContent = item.title;
+      els.trackSub.textContent = item.sub || '';
+
+      if (item.slidesUrl) {
+        els.slidesLink.href = item.slidesUrl;
+        els.slidesLink.classList.remove('hidden');
+      } else {
+        els.slidesLink.classList.add('hidden');
+      }
+      if (item.driveViewUrl) {
+        els.driveMp3Link.href = item.driveViewUrl;
+        els.driveMp3Link.classList.remove('hidden');
+        els.noticeDriveLink.href = item.driveViewUrl;
+      } else {
+        els.driveMp3Link.classList.add('hidden');
+      }
+      els.quickLinksRow.classList.toggle('hidden', !item.slidesUrl && !item.driveViewUrl);
+
+      const isMastered = Boolean(state.mastered[item.id]);
+      els.masteredBtn.textContent = isMastered ? '✓ 已精熟' : '標記待複習';
+      els.masteredBtn.className = isMastered
+        ? 'tap-btn shrink-0 rounded-full border border-[#1d5b5b] bg-[#e6f0ef] px-3 py-1.5 text-xs font-semibold text-[#1d5b5b]'
+        : 'tap-btn shrink-0 rounded-full border border-[#d6d3ca] bg-white px-3 py-1.5 text-xs font-medium text-[#5b6968] hover:border-[#1d5b5b]';
+
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        const val = Number(btn.dataset.speed);
+        const active = val === state.speed;
+        btn.className = active
+          ? 'speed-btn tap-btn rounded-lg px-2 py-1 text-xs font-semibold border border-[#1d5b5b] bg-[#e6f0ef] text-[#1d5b5b]'
+          : 'speed-btn tap-btn rounded-lg px-2 py-1 text-xs font-semibold border border-[#e2dfd7] text-[#5b6968] bg-white';
+      });
+
+      els.loopModeLabel.textContent = LOOP_MODES[state.loopIndex].label;
+    }
+
+    function renderSummary() {
+      const item = getCurrentItem();
+      if (!item) return;
+      const highs = Array.isArray(item.highlights) ? item.highlights : [];
+      els.summarySection.classList.toggle('hidden', highs.length === 0);
+      els.summaryPanel.innerHTML = '';
+      highs.forEach(h => {
+        const row = document.createElement('div');
+        row.className = 'text-xs leading-relaxed pb-2 border-b border-[#f5f3ee] last:border-b-0 last:pb-0';
+        const title = document.createElement('div');
+        title.className = 'font-semibold text-[#1d5b5b] mb-0.5';
+        title.textContent = h.day;
+        const body = document.createElement('div');
+        body.className = 'text-[#3c4948]';
+        body.textContent = h.text;
+        row.appendChild(title);
+        row.appendChild(body);
+        els.summaryPanel.appendChild(row);
+      });
+      els.summaryPanel.classList.toggle('hidden', !state.summaryOpen);
+      els.summaryChevron.textContent = state.summaryOpen ? '收合 ▴' : '展開 ▾';
+    }
+
+    function renderVocab() {
+      const item = getCurrentItem();
+      if (!item) return;
+      const list = Array.isArray(item.vocab) ? item.vocab : [];
+      els.vocabSection.classList.toggle('hidden', list.length === 0);
+      if (list.length === 0) return;
+
+      const starredInItem = list.filter(v => state.starred[v.id]);
+      els.starCount.textContent = String(starredInItem.length);
+
+      els.filterStarBtn.className = state.filterStarOnly
+        ? 'tap-btn rounded-full border border-[#c88a1e] bg-[#fdf6e9] px-2.5 py-1 text-xs font-semibold text-[#8a5b0f]'
+        : 'tap-btn rounded-full border border-[#d6d3ca] bg-white px-2.5 py-1 text-xs font-medium text-[#5b6968]';
+
+      els.toggleMaskBtn.textContent = state.maskMeaning ? '顯示解釋' : '遮住解釋自測';
+      els.toggleMaskBtn.className = state.maskMeaning
+        ? 'tap-btn rounded-full border border-[#1d5b5b] bg-[#e6f0ef] px-2.5 py-1 text-xs font-semibold text-[#1d5b5b]'
+        : 'tap-btn rounded-full border border-[#d6d3ca] bg-white px-2.5 py-1 text-xs font-medium text-[#5b6968]';
+
+      const items = state.filterStarOnly ? starredInItem : list;
+      els.vocabCountText.textContent = state.filterStarOnly
+        ? `顯示 ${items.length} / ${list.length} 個待加強項目`
+        : `共 ${list.length} 個項目（點解釋可暫時顯示）`;
+
+      els.vocabList.innerHTML = '';
+
+      if (items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'rounded-2xl border border-dashed border-[#d6d3ca] bg-white/70 p-6 text-center text-xs text-[#5b6968]';
+        empty.textContent = '這篇目前沒有標記不熟的項目，點右上角 ☆ 可以收集想多複習的概念或單字。';
+        els.vocabList.appendChild(empty);
+        return;
+      }
+
+      items.forEach(entry => {
+        const isStar = Boolean(state.starred[entry.id]);
+        const card = document.createElement('article');
+        card.className = 'rounded-2xl bg-white border border-[#e2dfd7] p-3.5 shadow-sm';
+
+        const top = document.createElement('div');
+        top.className = 'flex items-start justify-between gap-2';
+
+        const left = document.createElement('div');
+        left.className = 'min-w-0';
+
+        const meta = document.createElement('div');
+        meta.className = 'flex items-center gap-2 mb-0.5';
+        if (entry.day) {
+          const dayBadge = document.createElement('span');
+          dayBadge.className = 'text-[10px] font-semibold uppercase tracking-wide text-[#1d5b5b] bg-[#e6f0ef] px-1.5 py-0.5 rounded';
+          dayBadge.textContent = entry.day;
+          meta.appendChild(dayBadge);
+        }
+        if (entry.ipa) {
+          const ipaSpan = document.createElement('span');
+          ipaSpan.className = 'text-[11px] text-[#6d7b7a]';
+          ipaSpan.textContent = entry.ipa;
+          meta.appendChild(ipaSpan);
+        }
+
+        const termEl = document.createElement('div');
+        termEl.className = 'text-[15px] font-bold text-[#1e2929] leading-snug';
+        termEl.textContent = entry.term;
+
+        const meanEl = document.createElement('div');
+        meanEl.className = `text-sm font-medium text-[#2d6161] mt-0.5 cursor-pointer ${state.maskMeaning ? 'mask-blur' : ''}`;
+        meanEl.textContent = entry.meaning;
+        meanEl.addEventListener('click', () => {
+          if (state.maskMeaning) meanEl.classList.toggle('revealed');
+        });
+
+        if (meta.childNodes.length > 0) left.appendChild(meta);
+        left.appendChild(termEl);
+        left.appendChild(meanEl);
+
+        const starBtn = document.createElement('button');
+        starBtn.type = 'button';
+        starBtn.className = `tap-btn shrink-0 flex h-9 w-9 items-center justify-center rounded-full text-lg ${
+          isStar ? 'text-[#d99116] bg-[#fdf6e9]' : 'text-[#b5b3aa] hover:bg-[#f2f1ec]'
+        }`;
+        starBtn.setAttribute('aria-label', isStar ? '取消不熟標記' : '標記為不熟');
+        starBtn.textContent = isStar ? '★' : '☆';
+        starBtn.addEventListener('click', () => {
+          if (state.starred[entry.id]) delete state.starred[entry.id];
+          else state.starred[entry.id] = true;
+          persist();
+          renderVocab();
+        });
+
+        top.appendChild(left);
+        top.appendChild(starBtn);
+        card.appendChild(top);
+
+        if (entry.sentence) {
+          const sentEl = document.createElement('p');
+          sentEl.className = 'mt-2.5 pt-2 border-t border-[#f0eee8] text-xs italic leading-relaxed text-[#4b5958]';
+          sentEl.textContent = entry.sentence;
+          card.appendChild(sentEl);
+        }
+
+        els.vocabList.appendChild(card);
+      });
+    }
+
+    function stepItem(delta, autoPlay = false) {
+      const list = getFilteredItems();
+      if (list.length === 0) return;
+      const idx = Math.max(0, list.findIndex(e => e.id === state.activeItemId));
+      const next = list[(idx + delta + list.length) % list.length];
+      state.activeItemId = next.id;
+      persist();
+      renderItemTabs();
+      loadUnit(autoPlay);
+    }
+
+    function openSettings() {
+      els.apiUrlInput.value = state.apiUrl;
+      els.apiTokenInput.value = state.apiToken;
+      els.settingsModal.classList.remove('hidden');
+    }
+
+    function closeSettings() {
+      els.settingsModal.classList.add('hidden');
+    }
+
+    // Event Wiring
+    els.searchInput.addEventListener('input', () => {
+      state.searchQuery = els.searchInput.value;
+      els.clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+      renderItemTabs();
+      loadUnit(false);
+    });
+
+    els.clearSearchBtn.addEventListener('click', () => {
+      state.searchQuery = '';
+      els.searchInput.value = '';
+      els.clearSearchBtn.classList.add('hidden');
+      renderItemTabs();
+      loadUnit(false);
+    });
+
+    els.resetFilterBtn.addEventListener('click', () => {
+      state.activeCategory = '全部';
+      state.searchQuery = '';
+      els.searchInput.value = '';
+      els.clearSearchBtn.classList.add('hidden');
+      persist();
+      renderCategoryTabs();
+      renderItemTabs();
+      loadUnit(false);
+    });
+
+    els.openSettingsBtn.addEventListener('click', openSettings);
+    els.noticeSettingsBtn.addEventListener('click', openSettings);
+    els.closeSettingsBtn.addEventListener('click', closeSettings);
+    els.settingsModal.addEventListener('click', (e) => {
+      if (e.target === els.settingsModal) closeSettings();
+    });
+
+    els.saveSyncBtn.addEventListener('click', async () => {
+      state.apiUrl = els.apiUrlInput.value.trim();
+      state.apiToken = els.apiTokenInput.value.trim();
+      persist();
+      renderSyncBar();
+      closeSettings();
+      if (state.apiUrl) await syncFromGas(false);
+      else showToast('已清除雲端 API 設定');
+    });
+
+    els.clearCacheBtn.addEventListener('click', async () => {
+      await clearAllAudioCache();
+      renderItemTabs();
+      renderHeader();
+      showToast('已清除本機音訊快取');
+    });
+
+    els.copyGasBtn.addEventListener('click', () => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(GAS_TEMPLATE).then(() => {
+          showToast('已複製 Code.gs 程式碼');
+        }).catch(() => fallbackCopy(GAS_TEMPLATE));
+      } else {
+        fallbackCopy(GAS_TEMPLATE);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製 Code.gs 程式碼');
+      } catch (e) {
+        showToast('請手動選取下方程式碼複製');
+      }
+      document.body.removeChild(ta);
+    }
+
+    els.syncNowBtn.addEventListener('click', () => syncFromGas(false));
+
+    els.playPauseBtn.addEventListener('click', () => {
+      if (state.loadingAudio) return;
+      const item = getCurrentItem();
+      if (!item || !hasAudio(item)) return;
+      if (els.audioEl.paused) {
+        const hasLoadedBlob = Boolean(state.localUrls[item.id] || (item.driveId && state.cachedBlobUrls[item.driveId]));
+        if (!hasLoadedBlob) {
+          resolveAndPlayAudio(item, true);
+        } else {
+          els.audioEl.play().catch(() => {
+            els.audioNotice.classList.remove('hidden');
+            showToast('請設定雲端同步或載入本機 MP3');
+          });
+        }
+      } else {
+        els.audioEl.pause();
+      }
+    });
+
+    els.rewindBtn.addEventListener('click', () => {
+      els.audioEl.currentTime = Math.max(0, (els.audioEl.currentTime || 0) - 10);
+    });
+
+    els.forwardBtn.addEventListener('click', () => {
+      const dur = Number.isFinite(els.audioEl.duration) ? els.audioEl.duration : Infinity;
+      els.audioEl.currentTime = Math.min(dur, (els.audioEl.currentTime || 0) + 10);
+    });
+
+    els.prevTrackBtn.addEventListener('click', () => stepItem(-1, false));
+    els.nextTrackBtn.addEventListener('click', () => stepItem(1, false));
+
+    els.masteredBtn.addEventListener('click', () => {
+      const item = getCurrentItem();
+      if (!item) return;
+      state.mastered[item.id] = !state.mastered[item.id];
+      persist();
+      renderSyncBar();
+      renderItemTabs();
+      renderHeader();
+    });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.speed = Number(btn.dataset.speed);
+        els.audioEl.playbackRate = state.speed;
+        persist();
+        renderHeader();
+        showToast(`已切換為 ${state.speed}x 倍速`);
+      });
+    });
+
+    els.loopModeBtn.addEventListener('click', () => {
+      state.loopIndex = (state.loopIndex + 1) % LOOP_MODES.length;
+      persist();
+      renderHeader();
+      showToast(LOOP_MODES[state.loopIndex].label);
+    });
+
+    els.filterStarBtn.addEventListener('click', () => {
+      state.filterStarOnly = !state.filterStarOnly;
+      renderVocab();
+    });
+
+    els.toggleMaskBtn.addEventListener('click', () => {
+      state.maskMeaning = !state.maskMeaning;
+      persist();
+      renderVocab();
+    });
+
+    els.toggleSummaryBtn.addEventListener('click', () => {
+      state.summaryOpen = !state.summaryOpen;
+      renderSummary();
+    });
+
+    els.loadLocalBtn.addEventListener('click', () => els.localFileInput.click());
+    els.noticePickBtn.addEventListener('click', () => els.localFileInput.click());
+
+    els.localFileInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      let matchedCount = 0;
+      files.forEach(file => {
+        const lower = file.name.toLowerCase();
+        let targetItem = ALL_ITEMS.find(item => (item.matchKeys || []).some(k => lower.includes(k.toLowerCase())));
+        if (!targetItem && files.length === 1) targetItem = getCurrentItem();
+        if (targetItem) {
+          if (state.localUrls[targetItem.id]) URL.revokeObjectURL(state.localUrls[targetItem.id]);
+          state.localUrls[targetItem.id] = URL.createObjectURL(file);
+          matchedCount += 1;
+        }
+      });
+
+      els.localFileInput.value = '';
+      if (matchedCount > 0) {
+        renderItemTabs();
+        loadUnit(false);
+        showToast(`已載入 ${matchedCount} 份本機音檔`);
+      } else {
+        showToast('檔名未能對應單元，請單選載入目前單元');
+      }
+    });
+
+    els.seekBar.addEventListener('input', () => {
+      const dur = els.audioEl.duration;
+      if (Number.isFinite(dur) && dur > 0) {
+        els.audioEl.currentTime = (Number(els.seekBar.value) / 100) * dur;
+      }
+    });
+
+    els.audioEl.addEventListener('play', () => {
+      updatePlayButtons(true);
+      els.audioNotice.classList.add('hidden');
+    });
+
+    els.audioEl.addEventListener('pause', () => updatePlayButtons(false));
+
+    els.audioEl.addEventListener('loadedmetadata', () => {
+      els.durationTime.textContent = formatTime(els.audioEl.duration);
+      els.audioEl.playbackRate = state.speed;
+      els.audioNotice.classList.add('hidden');
+    });
+
+    els.audioEl.addEventListener('timeupdate', () => {
+      const cur = els.audioEl.currentTime;
+      const dur = els.audioEl.duration;
+      els.currentTime.textContent = formatTime(cur);
+      if (Number.isFinite(dur) && dur > 0) {
+        els.seekBar.value = String((cur / dur) * 100);
+      }
+    });
+
+    els.audioEl.addEventListener('error', () => {
+      updatePlayButtons(false);
+      if (!state.loadingAudio && hasAudio(getCurrentItem())) {
+        els.audioNotice.classList.remove('hidden');
+      }
+    });
+
+    els.audioEl.addEventListener('ended', () => {
+      const mode = LOOP_MODES[state.loopIndex].key;
+      if (mode === 'repeat-one') {
+        els.audioEl.currentTime = 0;
+        els.audioEl.play().catch(() => {});
+      } else if (mode === 'repeat-all') {
+        stepItem(1, true);
+      } else {
+        updatePlayButtons(false);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA', 'BUTTON'].includes(e.target.tagName)) return;
+      const item = getCurrentItem();
+      if (!hasAudio(item)) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        els.playPauseBtn.click();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        els.rewindBtn.click();
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        els.forwardBtn.click();
+      }
+    });
+
+    // Init
+    renderSyncBar();
+    renderCategoryTabs();
+    renderItemTabs();
+    loadUnit(false);
+    if (state.apiUrl) {
+      syncFromGas(true);
+    }
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
